@@ -87,6 +87,36 @@ robot.switch_to_user_mit_mode(arm, timeout_ms, pos, vel, tor, K, D)
 
 > 不能在 `MIT` 和 `USER_MIT` 之间直接切换。必须先回 `IDLE`，再进另一个状态。
 
+### 3.1 普通 MIT 和 User MIT 到底差在哪
+
+一句话：
+
+> **普通 MIT：只给 K/D，SDK 自动把当前位姿、零速度、重力力矩填好再进。**
+> **User MIT：`pos/vel/tor/K/D` 五项全部由用户提供，SDK 不补任何东西。**
+
+| 项目 | 普通 MIT | User MIT |
+|---|---|---|
+| Python 接口 | `switch_to_mit_mode(arm, timeout, K, D)` | `switch_to_user_mit_mode(arm, timeout, pos, vel, tor, K, D)` |
+| L1 状态 | `FX_STATE_MIT = 12` | `FX_STATE_USER_MIT = 13` |
+| 控制器状态字 | `ARM_STATE_MIT = 4` | `ARM_STATE_USER_MIT = 5` |
+| 进入时 `q_des` | SDK 自动取当前关节位置 | 用户传入 |
+| 进入时 `qdot_des` | SDK 自动填 0 | 用户传入 |
+| 进入时 `tau_ff` | SDK 自动填当前重力补偿力矩 | 用户传入 |
+| 控制器过渡状态 | `TRANS_TO_MIT (104)` | `TRANS_TO_USER_MIT (105)` |
+| 参数责任 | 控制器/SDK 负责初始参考，有“托底” | 用户负责全部参考，没有托底 |
+| 适合场景 | 快速进入、保持当前姿态 | 外部控制器自己做 MIT 律、轨迹、重力补偿 |
+
+关键点：
+
+- 两边最终发的都是同一个 `UDP_ARMx_SP_CmdMIT` 包，35 个 float：`pos[7] + vel[7] + tor[7] + k[7] + d[7]`，见 `RobotCtrl.cpp:3161-3172`；
+- 唯一的区别是控制器状态字 4 / 5，以及进入时谁来填初始参考；
+- **“普通 MIT 下也能调用 `runtime_set_joint_mit_cmd` 传 User MIT 的参数”**，只是“在普通 MIT 状态下更新参考”，不会把状态变成 User MIT；
+- 同样的数字，在两种状态下控制器对 `tor`、`K/D` 的解释不同，产生的关节力矩不同，所以一个能撑住、一个会掉。
+
+工程结论：
+
+> 普通 MIT 是“控制器托底的 MIT”，User MIT 是“用户全权负责的 MIT”。普通 MIT 能工作的参数，不能直接当成 User MIT 的参数使用；User MIT 必须自己把重力前馈、K/D、符号和单位配对。
+
 ---
 
 ## 4. 进入 MIT 的前置条件
