@@ -418,3 +418,5 @@ switch_to_idle: ret=0
 - 官方 C++ 示例：`C_EXAMPLE/example_basic_MIT.cpp`
 - Python 封装：`PYTHON_SDK/GentoRobot.py`
 - 本文示例：`example_skye_mit.py`
+- 高频问题：[SKYE_MIT_FAQ.md](SKYE_MIT_FAQ.md)
+- 普通 MIT 与 User MIT 对比：[SKYE_MIT_FAQ.md](SKYE_MIT_FAQ.md) Q1/Q2
